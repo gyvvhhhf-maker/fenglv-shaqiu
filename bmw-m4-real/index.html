@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>BMW M4 Competition · 影棚</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0d10;font-family:"PingFang SC","Microsoft YaHei",sans-serif;color:#eee}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+  .title{position:fixed;left:22px;top:18px;font-size:22px;letter-spacing:.35em;font-weight:300;z-index:5;text-shadow:0 2px 12px #000}
+  .title small{display:block;font-size:11px;letter-spacing:.2em;color:#9aa3ad;margin-top:6px}
+  .bar{position:fixed;right:18px;top:18px;display:flex;gap:10px;z-index:5}
+  button{background:rgba(20,24,30,.72);color:#eee;border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:9px 18px;font-size:14px;cursor:pointer;backdrop-filter:blur(8px)}
+  button:active{transform:scale(.97)}
+  .colors{position:fixed;right:18px;bottom:22px;display:flex;gap:10px;align-items:center;background:rgba(16,20,26,.66);padding:10px 14px;border-radius:999px;z-index:5;backdrop-filter:blur(8px)}
+  .dot{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer;padding:0}
+  .dot.on{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+  #loading{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#0b0d10;z-index:10;transition:opacity .6s}
+  #loading .pct{font-size:34px;font-weight:200;letter-spacing:.1em}
+  #loading .tip{color:#8b94a0;font-size:13px}
+  .credit{position:fixed;left:18px;bottom:14px;font-size:11px;color:#6d7681;z-index:5}
+  .hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);font-size:12px;color:#7d8590;z-index:5;white-space:nowrap}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"./lib/three.module.js",
+  "three/addons/":"./lib/addons/"
+}}
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div class="title">BMW M4<small>COMPETITION · M PACKAGE</small></div>
+<div class="bar">
+  <button id="promo">▶ 宣传片</button>
+  <button id="spin">自动环绕</button>
+</div>
+<div class="colors" id="colors"></div>
+<div class="hint">拖拽环绕 · 滚轮/捏合缩放</div>
+<div class="credit">3D model: “BMW M4 Competition M Package” by SRT Performance, CC BY 4.0</div>
+<div id="loading"><div class="pct" id="pct">0%</div><div class="tip">正在载入真实模型（约 22MB）…</div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+
+RectAreaLightUniformsLib.init();
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0d10);
+scene.fog = new THREE.Fog(0x0b0d10, 18, 42);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(38, innerWidth/innerHeight, .1, 100);
+camera.position.set(5.4, 1.75, 5.7);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, .55, 0);
+controls.enableDamping = true;
+controls.minDistance = 3.2;
+controls.maxDistance = 14;
+controls.maxPolarAngle = Math.PI * .52;
+controls.autoRotate = true;
+controls.autoRotateSpeed = .7;
+
+const key = new THREE.DirectionalLight(0xffffff, 2.6);
+key.position.set(5, 8, 4);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left=-6; key.shadow.camera.right=6;
+key.shadow.camera.top=6; key.shadow.camera.bottom=-6;
+key.shadow.bias = -0.0004;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xbfd4ff, 1.4);
+rim.position.set(-6, 4, -6);
+scene.add(rim);
+for (const x of [-3, 0, 3]) {
+  const strip = new THREE.RectAreaLight(0xffffff, 3.2, 5, .6);
+  strip.position.set(x, 5.2, 0);
+  strip.lookAt(0, 0, 0);
+  scene.add(strip);
+}
+
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(7.5, 72),
+  new THREE.MeshStandardMaterial({color:0x14181e, roughness:.55, metalness:.25, envMapIntensity:.45})
+);
+floor.rotation.x = -Math.PI/2;
+floor.receiveShadow = true;
+scene.add(floor);
+const ring = new THREE.Mesh(
+  new THREE.RingGeometry(7.48, 7.56, 96),
+  new THREE.MeshBasicMaterial({color:0x3d4654})
+);
+ring.rotation.x = -Math.PI/2;
+ring.position.y = .002;
+scene.add(ring);
+
+const paintMats = [];
+const loader = new GLTFLoader();
+loader.load('https://raw.githubusercontent.com/coopercodes/bmwGLB/main/bmw_m4_competition_m_package.glb', gltf => {
+  const car = gltf.scene;
+  const box = new THREE.Box3().setFromObject(car);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const s = 4.8 / Math.max(size.x, size.z);
+  car.scale.setScalar(s);
+  car.position.set(-center.x*s, -box.min.y*s, -center.z*s);
+  car.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m || !m.name) continue;
+        const n = m.name.toLowerCase();
+        if ((n.includes('paint') || n.includes('body') || n.includes('carpaint') || n.includes('lacquer')) && !paintMats.includes(m)) {
+          paintMats.push(m);
+        }
+        if ('envMapIntensity' in m) m.envMapIntensity = 1.15;
+      }
+    }
+  });
+  scene.add(car);
+  window.__carReady = true;
+  window.__paintCount = paintMats.length;
+  const loading = document.getElementById('loading');
+  loading.style.opacity = '0';
+  setTimeout(() => loading.remove(), 650);
+}, xhr => {
+  if (xhr.total) document.getElementById('pct').textContent = Math.round(xhr.loaded/xhr.total*100) + '%';
+}, err => {
+  document.getElementById('pct').textContent = '载入失败';
+  console.error(err);
+});
+
+const palette = [
+  ['圣保罗黄', 0xd7a021], ['曼岛绿', 0x006b52], ['波尔蒂芒蓝', 0x1c4f9c],
+  ['布鲁克林灰', 0x8a8f94], ['阿尔卑斯白', 0xe8e8e6], ['宝石黑', 0x0c0d0f]
+];
+const colorsEl = document.getElementById('colors');
+palette.forEach(([name, hex], i) => {
+  const b = document.createElement('button');
+  b.className = 'dot' + (i===4 ? ' on' : '');
+  b.title = name;
+  b.style.background = '#' + hex.toString(16).padStart(6,'0');
+  b.onclick = () => {
+    document.querySelectorAll('.dot').forEach(d => d.classList.remove('on'));
+    b.classList.add('on');
+    for (const m of paintMats) { m.color.setHex(hex); m.needsUpdate = true; }
+  };
+  colorsEl.appendChild(b);
+});
+
+let promo = null;
+document.getElementById('promo').onclick = () => {
+  promo = {t: 0, from: null};
+  controls.autoRotate = false;
+};
+const shots = [
+  {pos:[5.2,.7,2.2], tgt:[1.4,.45,0], dur:4},
+  {pos:[.4,1.0,7.6], tgt:[0,.55,0], dur:5},
+  {pos:[-5.6,1.6,4.6], tgt:[-1.2,.6,0], dur:5},
+  {pos:[5.4,2.0,5.7], tgt:[0,.55,0], dur:4}
+];
+function promoStep(dt){
+  if (!promo) return;
+  promo.t += dt;
+  let acc = 0;
+  for (const sh of shots) {
+    if (promo.t < acc + sh.dur) {
+      const k = Math.min((promo.t - acc) / sh.dur, 1);
+      const e = k*k*(3-2*k);
+      if (!promo.from) promo.from = {pos:camera.position.clone(), tgt:controls.target.clone()};
+      camera.position.lerpVectors(promo.from.pos, new THREE.Vector3(...sh.pos), e);
+      controls.target.lerpVectors(promo.from.tgt, new THREE.Vector3(...sh.tgt), e);
+      if (k >= .999) promo.from = null;
+      return;
+    }
+    acc += sh.dur;
+  }
+  promo = null;
+  controls.autoRotate = true;
+}
+
+document.getElementById('spin').onclick = () => { controls.autoRotate = !controls.autoRotate; };
+renderer.domElement.addEventListener('pointerdown', () => { controls.autoRotate = false; promo = null; });
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05);
+  promoStep(dt);
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
