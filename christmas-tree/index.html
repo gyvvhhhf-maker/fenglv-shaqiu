@@ -790,11 +790,18 @@ cameraButton.onclick=async()=>{
   if(session!==cameraSession){stream.getTracks().forEach(track=>track.stop());return}
   stream.getVideoTracks()[0].onended=()=>{if(session===cameraSession)stopCamera()};
   video.srcObject=stream;$('preview').hidden=false;$('gestureStatus').textContent='加载手势模型…';await video.play();
-  const cdn='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304';
-  const {FilesetResolver,HandLandmarker}=await import(cdn+'/vision_bundle.mjs');
-  const files=await FilesetResolver.forVisionTasks(cdn+'/wasm');
-  if(session!==cameraSession)return;
-  const model=await HandLandmarker.createFromOptions(files,{runningMode:'VIDEO',numHands:1,baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'}});
+  const cdns=['https://cdn.jsdmirror.com/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304','https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304'];
+  const models=['https://gh-proxy.com/https://raw.githubusercontent.com/google-ai-edge/mediapipe-samples/main/examples/hand_landmarker/ios/HandLandmarker/hand_landmarker.task','https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'];
+  let model=null,lastError=null;
+  for(const cdn of cdns){for(const modelAssetPath of models){try{
+   const {FilesetResolver,HandLandmarker}=await import(cdn+'/vision_bundle.mjs');
+   const files=await FilesetResolver.forVisionTasks(cdn+'/wasm');
+   if(session!==cameraSession)return;
+   model=await HandLandmarker.createFromOptions(files,{runningMode:'VIDEO',numHands:1,baseOptions:{modelAssetPath}});
+   break;
+  }catch(error){lastError=error}}
+   if(model)break}
+  if(!model)throw lastError||new Error('model load failed');
   if(session!==cameraSession){model.close();return}
   detector=model;cameraFrame=requestAnimationFrame(detectHand)
  }catch{
